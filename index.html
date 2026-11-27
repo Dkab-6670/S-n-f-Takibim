@@ -229,7 +229,7 @@ html.ios-sa header{padding-top:calc(env(safe-area-inset-top,0px) + 30px)!importa
 <nav id="bn" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-slate-800 border-t border-slate-300 dark:border-slate-700 flex" style="padding-bottom:env(safe-area-inset-bottom)"></nav>
 <div id="toast" class="fixed right-3 bottom-24 md:bottom-4 z-50 text-white text-sm font-semibold px-4 py-2 rounded-full shadow-lg opacity-0 transition-opacity pointer-events-none"></div>
 <div id="undo" class="fixed left-3 bottom-24 md:bottom-4 z-50 hidden items-center gap-3 bg-slate-800 text-white text-sm px-4 py-2 rounded-xl shadow-lg"><span id="undoMsg"></span><button id="undoBtn" class="bg-amber-400 text-slate-900 font-bold rounded-lg px-3 py-1">Geri Al</button></div>
-<button id="up" class="fixed right-3 bottom-36 md:bottom-16 z-40 hidden w-11 h-11 rounded-full bg-indigo-700 text-white text-xl shadow-lg" title="Yukarı çık">↑</button>
+<button id="up" class="fixed right-2 z-40 hidden w-10 h-10 rounded-full bg-indigo-700/80 text-white text-xl shadow-lg" style="bottom:62vh;top:auto" title="Yukarı çık">↑</button>
 <div id="off" class="fixed top-0 left-1/2 -translate-x-1/2 z-50 hidden text-white text-sm font-bold px-4 py-1 rounded-b-xl shadow-lg"></div>
 
 <script>
@@ -838,7 +838,7 @@ gpage('ders','📚','Günlük Ders & Ödev','Ders',()=>'<div class="mb-3 flex ga
   const r=rd(s),cz=per(s).kuranDurum==='cuz',p=r.points||0,id=esc(s.id);
   const ls=lsOf(s).map(l=>{
     const cuz=cz&&KUR.test(l.name),ab=/kur/i.test(l.name)&&!r.abdest&&featOn('ezber');
-    const sel=cuz?'<span class="text-xs font-bold text-amber-700">📜 Cüzde · puan yok</span>':'<select data-chg="score" data-id="'+id+'" data-v="'+esc(l.name)+'" class="inp !py-1 !px-1 text-sm">'+['-',5,4,3,2,1].map(x=>'<option'+(String((r.scores||{})[l.name]||'-')===String(x)?' selected':'')+'>'+x+'</option>').join('')+'</select>';
+    const sel=cuz?'<span class="text-xs font-bold text-amber-700">📜 Cüzde · puan yok</span>':'<select data-chg="score" data-id="'+id+'" data-v="'+esc(l.name)+'" class="inp !py-1 !px-1 text-sm">'+['-',5,4,3,2,1].concat(KUR.test(l.name)?['Okumadı']:[]).map(x=>'<option'+(String((r.scores||{})[l.name]||'-')===String(x)?' selected':'')+'>'+x+'</option>').join('')+'</select>';
     return '<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm">'+esc(l.name)+(ab?' <span class="text-[10px] font-bold bg-blue-100 text-blue-800 rounded px-1.5">💧 Abdestsiz</span>':'')+'</span>'+sel+'</div>';
   }).join('');
   const hw=hwOf(s).map(h=>{const v=(s.hwStatus||{})[h.id];return '<div class="mt-1"><div class="text-xs mb-1">📚 '+esc(h.name)+'</div><div class="flex gap-1.5">'+B(s,'hw',h.id+':Yapti','Tam',v==='Yapti',GR)+B(s,'hw',h.id+':Eksik','Eksik',v==='Eksik',AM)+B(s,'hw',h.id+':Yapmadi','Yapmadı',v==='Yapmadi',RD)+'</div></div>';}).join('');
@@ -1066,17 +1066,17 @@ const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-';
 const KCSS='.k{font-family:Segoe UI,Arial,sans-serif;color:#111;background:#fff;max-width:720px;margin:0 auto;padding:18px;border:1px solid #cbd5e1;border-radius:10px;page-break-after:always}.k h2{margin:0 0 4px;font-size:19px;color:#3730a3}.k h3{margin:12px 0 3px;font-size:13px;color:#3730a3;border-bottom:1px solid #c7d2fe}.k table{width:100%;border-collapse:collapse;font-size:12.5px}.k td{padding:3px 5px;border-bottom:1px solid #e2e8f0}.k td:last-child{text-align:right;font-weight:600}.k .l{height:50px;border:1px dashed #94a3b8;border-radius:6px}.k .g{text-align:right;margin-top:14px;font-size:12px}@media print{.k{border:0;border-radius:0}}';
 function karne(s){
   const dn=G.donem,pr=(s.periods||{})[dn]||{},days=Object.entries(pr.days||{}).sort((a,b)=>a[0]<b[0]?-1:1);
-  let v=0,y=0,iz=0,ks=0,ab=0,p=0,m=0,bp=0,bm=0,bk=0,sl=0;const sc={},ez={},RK={Baslamadi:0,DevamEdiyor:1,Tamamlandi:2},nt=[];
+  let v=0,y=0,iz=0,ks=0,ab=0,p=0,m=0,bp=0,bm=0,bk=0,sl=0;const sc={},okm={},ez={},RK={Baslamadi:0,DevamEdiyor:1,Tamamlandi:2},nt=[];
   days.forEach(([d,r])=>{
     if(r.status==='Var')v++;else if(r.status==='Yok')y++;else if(r.status==='Izinli')iz++;else if(r.status==='Kismen')ks++;
     if(r.abdest)ab++;const a=r.points||0;if(a>0)p+=a;else m+=a;const b=r.bp||0;if(b>0)bp+=b;else bm+=b;
     if(r.book==='Yok')bk++;if(r.slept)sl++;
-    Object.entries(r.scores||{}).forEach(([k,x])=>{if(+x)(sc[k]=sc[k]||[]).push(+x);});
+    Object.entries(r.scores||{}).forEach(([k,x])=>{if(+x)(sc[k]=sc[k]||[]).push(+x);else if(x==='Okumadı')okm[k]=(okm[k]||0)+1;});
     Object.entries(r.ezberStatus||{}).forEach(([k,x])=>{if(RK[x]>(ez[k]===undefined?-1:ez[k]))ez[k]=RK[x];});
     if(r.bn)nt.push([d,r.bn,b]);
   });
   if(!featOn('davranis'))nt.length=0;const cz=pr.kuranDurum==='cuz',row=(a,b)=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>';
-  const ds=lsOf(s).map(l=>cz&&KUR.test(l.name)?row(esc(l.name),'Cüzde, puanlanmaz'):row(esc(l.name),sc[l.name]?avg(sc[l.name])+' / 5 ('+sc[l.name].length+' puan)':'puan yok')).join('');
+  const ds=lsOf(s).map(l=>cz&&KUR.test(l.name)?row(esc(l.name),'Cüzde, puanlanmaz'):row(esc(l.name),(sc[l.name]?avg(sc[l.name])+' / 5 ('+sc[l.name].length+' puan)':(okm[l.name]?'':'puan yok'))+(okm[l.name]?(sc[l.name]?' · ':'')+'Okumadı: '+okm[l.name]+' kez':''))).join('');
   const es=ezOf(s).map(n=>row(esc(n),['Başlamadı','Çalışıyor','Tamam ✓'][ez[n]||0])).join('');
   const st3=x=>x==='Yapti'?'✅ Tam':x==='Eksik'?'🟡 Eksik':x==='Yapmadi'?'❌ Yapmadı':'❔ İşaretsiz';
   const cnt=l=>{let a=0,b=0,e=0;l.forEach(h=>{const x=(s.hwStatus||{})[h.id];if(x==='Yapti')a++;else if(x==='Yapmadi')b++;else if(x==='Eksik')e++;});return l.map(h=>row(esc(h.name)+(h.end?' <span style="font-weight:400;color:#64748b;font-size:11px">(teslim '+fdt(h.end)+')</span>':''),st3((s.hwStatus||{})[h.id]))).join('')+row('<b>Özet</b>','Tam '+a+(e?' · Eksik '+e:'')+' · Yapmadı '+b+' · İşaretsiz '+(l.length-a-b-e));};
@@ -2301,7 +2301,7 @@ function cHist(s){
     if(r.bp&&featOn('davranis'))t.push('Davranış '+sg(r.bp));
     if(r.book==='Yok'&&featOn('ders'))t.push('📕 kitabı yok');
     if(r.slept&&featOn('ders'))t.push('😴 uyudu');
-    if(featOn('ders'))Object.entries(r.scores||{}).forEach(([k,v])=>t.push(esc(k)+': '+esc(v)+'/5'));
+    if(featOn('ders'))Object.entries(r.scores||{}).forEach(([k,v])=>t.push(esc(k)+': '+(v==='Okumadı'?'Okumadı':esc(v)+'/5')));
     if(featOn('ezber'))Object.entries(r.ezberStatus||{}).forEach(([k,v])=>t.push('📖 '+esc(k)+' '+(EZ[v]||'')));
     const nt=[r.notes,featOn('ezber')?r.ezberNotes:'',featOn('davranis')?r.bn:''].filter(Boolean).map(esc).join(' · ');
     if(!t.length&&!nt)return '';
@@ -2316,8 +2316,8 @@ ACT.hmore=()=>{S.hl+=30;cardShow();};
 
 /* Dönem çizelgesi */
 function dstat(s){
-  const z={v:0,y:0,i:0,k:0,ab:0,p:0,bp:0,bk:0,sl:0};
-  Object.values((((s.periods||{})[G.donem]||{}).days)||{}).filter(Boolean).forEach(r=>{
+  const z={v:0,y:0,i:0,k:0,ab:0,p:0,bp:0,bk:0,sl:0,ok:0};
+  Object.values((((s.periods||{})[G.donem]||{}).days)||{}).filter(Boolean).forEach(r=>{Object.values(r.scores||{}).forEach(x=>{if(x==='Okumadı')z.ok++;});
     if(r.status==='Var')z.v++;else if(r.status==='Yok')z.y++;else if(r.status==='Izinli')z.i++;else if(r.status==='Kismen')z.k++;
     if(r.abdest)z.ab++;z.p+=r.points||0;z.bp+=r.bp||0;if(r.book==='Yok')z.bk++;if(r.slept)z.sl++;});
   const el=ezOf(s);z.ez=el.filter(n=>bestE(s,n)===2).length+'/'+el.length;
@@ -2325,7 +2325,7 @@ function dstat(s){
   z.hw=cn(S.homeworks.filter(h=>!h.rb&&ap(h,s)));z.rb=cn(S.homeworks.filter(h=>h.rb&&(h.donem||'1')===G.donem&&ap(h,s)));
   z.dev=(z.v+z.y+z.i+z.k)?Math.round((z.v+z.k/2)*100/(z.v+z.y+z.i+z.k))+'%':'-';return z;
 }
-const DCOLS=[['No',(s,z)=>s.no,null],['Ad Soyad',(s,z)=>nmT(s),null],['Var',(s,z)=>z.v,'yoklama'],['Yok',(s,z)=>z.y,'yoklama'],['İzinli',(s,z)=>z.i,'yoklama'],['Kısmen',(s,z)=>z.k,'yoklama'],['Devamsız gün',(s,z)=>dgun(z.y+z.k/2),'yoklama'],['Devam',(s,z)=>z.dev,'yoklama'],['Abdestli',(s,z)=>z.ab,'ezber'],['Ders puanı',(s,z)=>z.p,'ders'],['Davranış',(s,z)=>z.bp,'davranis'],['Kitabı yok',(s,z)=>z.bk,'ders'],['Uyudu',(s,z)=>z.sl,'ders'],['Ezber',(s,z)=>z.ez,'ezber'],['Ödev Y/Yp',(s,z)=>z.hw,'ders'],['Rehb. Y/Yp',(s,z)=>z.rb,'reh']];
+const DCOLS=[['No',(s,z)=>s.no,null],['Ad Soyad',(s,z)=>nmT(s),null],['Var',(s,z)=>z.v,'yoklama'],['Yok',(s,z)=>z.y,'yoklama'],['İzinli',(s,z)=>z.i,'yoklama'],['Kısmen',(s,z)=>z.k,'yoklama'],['Devamsız gün',(s,z)=>dgun(z.y+z.k/2),'yoklama'],['Devam',(s,z)=>z.dev,'yoklama'],['Abdestli',(s,z)=>z.ab,'ezber'],['Ders puanı',(s,z)=>z.p,'ders'],['Kur\'an okumadı',(s,z)=>z.ok,'ders'],['Davranış',(s,z)=>z.bp,'davranis'],['Kitabı yok',(s,z)=>z.bk,'ders'],['Uyudu',(s,z)=>z.sl,'ders'],['Ezber',(s,z)=>z.ez,'ezber'],['Ödev Y/Yp',(s,z)=>z.hw,'ders'],['Rehb. Y/Yp',(s,z)=>z.rb,'reh']];
 function dtab(){
   const cs=DCOLS.filter(c=>!c[2]||featOn(c[2]));
   return {head:cs.map(c=>c[0]),rows:grp().map(s=>{const z=dstat(s);return cs.map(c=>c[1](s,z));})};
