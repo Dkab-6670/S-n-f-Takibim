@@ -374,7 +374,7 @@ function listen(code){
     ref.on('value',sn=>{
       const d=sn.val();live=true;
       if(d){KEYS.forEach(k=>{S[k]=toList(d[k],PRE[k]);});last=snap();lastRoom=code;cacheNow();if(KEYS.some(k=>Array.isArray(d[k])))sn.ref.update(last);}
-      status('emerald','Canlı');render();
+      status('emerald','Canlı');try{seatAuto();}catch(e){}render();
     },err=>{status('red','Bağlantı hatası');if(kioskOn()){if(lsg('kiosk_v1')==='1'&&lsg('kiosk_h'))bdEnd();return;}alert('Firebase hatası: '+err.message);});
   }).catch(()=>status('red',navigator.onLine?'Giriş hatası':'Çevrimdışı · kayıtlı veri'));
 }
@@ -1113,12 +1113,21 @@ const flab=(p,k,fo)=>((p.fl||{})[k])||FOBJ[fo][1];
 const isAisle=(p,r,c)=>!!((p.ac||{})['c'+c]||(p.ar||{})['r'+r]);
 const AW=14;
 const gtc=(dm,p)=>{let a=[];for(let c=0;c<dm.cols;c++)a.push((p.ac||{})['c'+c]?(c===0?'22px':AW+'px'):'minmax(0,1fr)');return a.join(' ');};
-const gtr=(dm,p)=>{let a=[];for(let r=0;r<dm.rows;r++)a.push((p.ar||{})['r'+r]?AW+'px':'minmax(54px,auto)');return a.join(' ');};
+/* Öğrencisi olmayan, yalnızca eşya (tahta, pano, kapı, öğretmen masası…) bulunan satırlar KISA satırdır: ekranda ve çıktıda küçük kalır, yer öğrenci sıralarına kalır */
+let SR=[];
+function shortRows(g,p,dm){
+  const has=new Set(g.filter(s=>s.seat).map(s=>+s.seat.split(',')[0])),fr=new Set(),o=[];
+  Object.keys(p.f||{}).forEach(k=>fr.add(+k.split(',')[0]));
+  Object.keys(p.m||{}).forEach(a=>{const r=+a.split(',')[0],rs=String(p.m[a]).split(',').map(n=>Math.max(1,parseInt(n)||1))[0];for(let i=0;i<rs;i++)fr.add(r+i);});
+  for(let r=0;r<dm.rows;r++)o[r]=!has.has(r)&&fr.has(r)&&!(p.ar||{})['r'+r];
+  return o;
+}
+const gtr=(dm,p,sr)=>{let a=[];for(let r=0;r<dm.rows;r++)a.push((p.ar||{})['r'+r]?AW+'px':(sr&&sr[r]?'minmax(34px,auto)':'minmax(54px,auto)'));return a.join(' ');};
 const nfs=(dm,p)=>{let n=0;for(let c=0;c<dm.cols;c++)if(!(p.ac||{})['c'+c])n++;return n>=7?9:n>=5?10:12;};
 const scol=v=>v==='Var'?'bg-emerald-100 border-emerald-500 text-slate-900':v==='Yok'?'bg-red-100 border-red-500 text-slate-900':v==='Izinli'?'bg-amber-100 border-amber-500 text-slate-900':v==='Kismen'?'bg-violet-100 border-violet-500 text-slate-900':'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600';
 const scard=(s,flat)=>{const r=rd(s),v=r.status&&r.status!=='None'?r.status:'',p=r.points||0;
-  if(flat){const nm=T(s.name),fz=nm.length>22?'.85em':nm.length>16?'.93em':'1em';return '<div class="spc relative w-full h-full flex flex-col items-center justify-center p-0.5 text-center leading-[1.1] font-semibold cursor-pointer select-none break-words '+scol(v).replace(/border-\S+/g,'')+(spick===s.id?' ring-4 ring-indigo-500 z-10':'')+'" style="touch-action:'+(S.om==='move'?'none':'auto')+';font-size:calc(var(--nf,11px)*'+fz.replace('em','')+');overflow-wrap:normal" data-id="'+esc(s.id)+'">'+(p?'<span class="absolute top-0 right-0.5 text-[9px] font-bold text-indigo-700">'+(p>0?'+':'')+p+'</span>':'')+esc(nm)+'<div class="font-normal opacity-60" style="font-size:.8em">'+esc(s.no)+'</div></div>';}
-  return '<div class="spc relative border-2 rounded-lg p-1 text-center text-[11px] leading-tight font-semibold cursor-pointer select-none '+scol(v)+(spick===s.id?' ring-4 ring-indigo-500':'')+'" style="touch-action:'+(S.om==='move'?'none':'auto')+'" data-id="'+esc(s.id)+'">'+(p?'<span class="absolute top-0 right-1 text-[10px] font-bold text-indigo-700">'+(p>0?'+':'')+p+'</span>':'')+'<span style="overflow-wrap:anywhere">'+nmH(s)+'</span><div class="font-normal opacity-70 text-[9px]">'+esc(s.no)+'</div></div>';};
+  if(flat){const nm=T(s.name),fz=nm.length>22?'.85em':nm.length>16?'.93em':'1em';return '<div class="spc relative w-full h-full flex flex-col items-center justify-center p-0.5 text-center leading-[1.1] font-semibold cursor-pointer select-none break-words '+scol(v).replace(/border-\S+/g,'')+(spick===s.id?' ring-4 ring-indigo-500 z-10':'')+'" style="touch-action:'+(S.om==='move'?'none':'auto')+';font-size:calc(var(--nf,11px)*'+fz.replace('em','')+');overflow-wrap:normal" data-id="'+esc(s.id)+'">'+(p?'<span class="absolute top-0 right-0.5 text-[9px] font-bold text-indigo-700">'+(p>0?'+':'')+p+'</span>':'')+(s.pin?'<span class="absolute bottom-0 left-0.5 text-[9px]">📌</span>':'')+esc(nm)+'<div class="font-normal opacity-60" style="font-size:.8em">'+esc(s.no)+'</div></div>';}
+  return '<div class="spc relative border-2 rounded-lg p-1 text-center text-[11px] leading-tight font-semibold cursor-pointer select-none '+scol(v)+(spick===s.id?' ring-4 ring-indigo-500':'')+'" style="touch-action:'+(S.om==='move'?'none':'auto')+'" data-id="'+esc(s.id)+'">'+(p?'<span class="absolute top-0 right-1 text-[10px] font-bold text-indigo-700">'+(p>0?'+':'')+p+'</span>':'')+(s.pin?'<span class="absolute bottom-0 left-1 text-[10px]">📌</span>':'')+'<span style="overflow-wrap:anywhere">'+nmH(s)+'</span><div class="font-normal opacity-70 text-[9px]">'+esc(s.no)+'</div></div>';};
 /* Sıradaki isim kutuya sığana kadar yazı küçülür */
 function fitSeats(){
   if(S.page!=='oturma')return;
@@ -1146,7 +1155,7 @@ function pdim(g,p){
   return {cols,rows};
 }
 function cellH(r,c,p,at){
-  const k=r+','+c,s=at[k],fo=(p.f||{})[k],mv=mgm(p)[k],d=' data-r="'+r+'" data-c="'+c+'"'+(mv?' data-mg="1"':'');
+  const k=r+','+c,s=at[k],fo=(p.f||{})[k],mv=mgm(p)[k],d=' data-r="'+r+'" data-c="'+c+'"'+(mv?' data-mg="1"':'')+(SR[r]?' data-sr="1"':'');
   const sp=mv?msz(mv):[1,1],st=mv?' style="grid-row:span '+sp[0]+';grid-column:span '+sp[1]+'"':'';
   const lk=p.look==='sira',mh=lk?'min-h-[52px]':'min-h-[62px]',mk=S.mg===k||S.mv===k,ia=isAisle(p,r,c);
   const bd=lk?'border border-slate-700 dark:border-slate-300 rounded-sm':'border-2 rounded-lg';
@@ -1164,16 +1173,17 @@ function cellH(r,c,p,at){
 gpage('oturma','🪑','Oturma Planı',null,null,()=>{
   if(G.sinif==='ALL'||G.sube==='ALL')return '<div class="card col-span-full text-sm text-center">Üstteki çubuktan bir sınıf ve şube seçin (örn. 7 / D).</div>';
   const g=pcls(),p=pv(),dm=pdim(g,p),at={},cv=mcov(p);g.forEach(s=>{if(s.seat)at[s.seat]=s;});
+  SR=shortRows(g,p,dm);
   let cells='';for(let r=0;r<dm.rows;r++)for(let c=0;c<dm.cols;c++){if(cv[r+','+c])continue;cells+=cellH(r,c,p,at);}
-  const md=[['move','✏️ Yerleştir'],['mob','🚪 Düzen'],['att','✅ Yoklama'],['pp','➕ Puan'],['pm','➖ Puan']].map(m=>tgb('om',m[1],m[0],S.om===m[0])).join('');
-  const msg={move:'Boş sıraya dokunun, sonra öğrenci adına dokunun (ya da önce öğrenci, sonra sıra). Sürükleyip de bırakabilirsiniz. Dolu sıraya bırakırsanız yer değiştirirler.',mob:S.fo==='bir'?(S.mg?'İkinci köşe kareye dokunun: iki köşe arasındaki alan tek kare olur. Vazgeçmek için aynı kareye tekrar dokunun.':'Birleştirmek için önce alanın bir köşesindeki kareye, sonra karşı köşedeki kareye dokunun.'):S.fo==='ayir'?'Birleşik kareye dokunun, tekrar ayrı karelere bölünür.':S.fo==='tasi'?(S.mv?'Şimdi eşyanın gideceği yerin sol üst karesine dokunun (aynı eşyaya tekrar dokunursanız vazgeçilir). Hedef boş olmalı.':'Taşımak istediğiniz eşyaya (kapı, masa, tahta, pano…) dokunun. Birleştirilmiş eşya boyutuyla taşınır.'):S.fo==='ad'?'Adını değiştirmek istediğiniz eşyaya dokunun. Boş bırakırsanız varsayılan ad gelir.':'Eşya seçip karelere dokunun, aynı eşyaya tekrar dokunmak kaldırır. 🔗 Birleştir ile istediğiniz kadar kareyi tek alan yapın. ║/═ ile dokunduğunuz sütunu/satırı dar koridora çevirin (tekrar dokunun: eski haline döner). Öğrenci olan karelere eşya konmaz. Tahta gibi geniş eşyalar için 🔗 Birleştir\'i kullanın.',att:'Dokundukça: Var → Yok → İzinli → boş.',pp:'Dokununca ders puanı +1.',pm:'Dokununca ders puanı −1.'}[S.om];
+  const md=[['move','✏️ Yerleştir'],['pin','📌 Sabitle'],['rot','🔄 Haftalık'],['mob','🚪 Düzen'],['att','✅ Yoklama'],['pp','➕ Puan'],['pm','➖ Puan']].map(m=>tgb('om',m[1],m[0],S.om===m[0])).join('');
+  const msg={move:'Boş sıraya dokunun, sonra öğrenci adına dokunun (ya da önce öğrenci, sonra sıra). Sürükleyip de bırakabilirsiniz. Dolu sıraya bırakırsanız yer değiştirirler.',mob:S.fo==='bir'?(S.mg?'İkinci köşe kareye dokunun: iki köşe arasındaki alan tek kare olur. Vazgeçmek için aynı kareye tekrar dokunun.':'Birleştirmek için önce alanın bir köşesindeki kareye, sonra karşı köşedeki kareye dokunun.'):S.fo==='ayir'?'Birleşik kareye dokunun, tekrar ayrı karelere bölünür.':S.fo==='tasi'?(S.mv?'Şimdi eşyanın gideceği yerin sol üst karesine dokunun (aynı eşyaya tekrar dokunursanız vazgeçilir). Hedef boş olmalı.':'Taşımak istediğiniz eşyaya (kapı, masa, tahta, pano…) dokunun. Birleştirilmiş eşya boyutuyla taşınır.'):S.fo==='ad'?'Adını değiştirmek istediğiniz eşyaya dokunun. Boş bırakırsanız varsayılan ad gelir.':'Eşya seçip karelere dokunun, aynı eşyaya tekrar dokunmak kaldırır. 🔗 Birleştir ile istediğiniz kadar kareyi tek alan yapın. ║/═ ile dokunduğunuz sütunu/satırı dar koridora çevirin (tekrar dokunun: eski haline döner). Öğrenci olan karelere eşya konmaz. Tahta gibi geniş eşyalar için 🔗 Birleştir\'i kullanın.',pin:'Yeri hiç değişmeyecek öğrencilere dokunun (📌 işareti çıkar). Tekrar dokunursanız sabitleme kalkar.',rot:'Aşağıdan haftalık otomatik yer değişimini ayarlayın.',att:'Dokundukça: Var → Yok → İzinli → boş.',pp:'Dokununca ders puanı +1.',pm:'Dokununca ders puanı −1.'}[S.om];
   const pb=(v,t,cl)=>'<button data-act="fsel" data-v="'+v+'" class="px-2.5 min-h-[40px] rounded-lg border text-xs font-semibold '+(S.fo===v?cl+' text-white':'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600')+'">'+t+'</button>';
   const pal=Object.keys(FOBJ).map(k=>pb(k,FOBJ[k][0]+' '+esc(FOBJ[k][1]),'bg-indigo-600 border-indigo-600')).join('')+pb('bir','🔗 Birleştir','bg-teal-600 border-teal-600')+pb('ayir','✂️ Ayır','bg-teal-600 border-teal-600')+pb('tasi','✋ Taşı','bg-teal-600 border-teal-600')+pb('ad','🏷️ Adı değiştir','bg-teal-600 border-teal-600')+pb('kolon','║ Sütun boşluğu','bg-violet-600 border-violet-600')+pb('satir','═ Satır boşluğu','bg-violet-600 border-violet-600')+pb('sil','❌ Sil','bg-red-600 border-red-600');
   const sz=(t,d,n)=>t+': <button data-act="psz" data-d="'+d+'" data-v="-1" class="inp font-bold !px-3">−</button><b>'+n+'</b><button data-act="psz" data-d="'+d+'" data-v="1" class="inp font-bold !px-3">+</button>';
   const mob=S.om==='mob'?'<div class="flex flex-wrap gap-1.5 mb-2">'+pal+'</div><div class="flex flex-wrap items-center gap-2 text-xs mb-2">'+sz('Sıra','rows',dm.rows)+' &nbsp; '+sz('Sütun','cols',dm.cols)+'</div><div class="flex flex-wrap items-center gap-2 text-xs mb-2"><button data-act="ptpl" class="btn bg-indigo-600">📐 Resimdeki sınıf düzeni</button><button data-act="plook" class="btn '+(p.look==='sira'?'bg-slate-700':'bg-slate-500')+'">'+(p.look==='sira'?'🪑 Sıra görünümü: açık':'🪑 Sıra görünümü: kapalı')+'</button></div>':'';
   const free=g.filter(s=>!s.seat);
-  return '<div class="col-span-full"><div class="flex flex-wrap gap-2 mb-2 [&>*]:min-w-[28%]">'+md+'</div><p class="text-xs text-slate-500 mb-2">'+msg+' ('+G.date.slice(8)+'.'+G.date.slice(5,7)+')</p>'+mob
-   +'<div class="grid '+(p.look==='sira'?'':'gap-1.5')+'" style="--nf:'+nfs(dm,p)+'px;grid-template-columns:'+gtc(dm,p)+';grid-template-rows:'+gtr(dm,p)+'">'+cells+'</div>'
+  return '<div class="col-span-full"><div class="flex flex-wrap gap-2 mb-2 [&>*]:min-w-[28%]">'+md+'</div><p class="text-xs text-slate-500 mb-2">'+msg+' ('+G.date.slice(8)+'.'+G.date.slice(5,7)+')</p>'+mob+(S.om==='rot'?rotPanel(g,p):'')
+   +'<div class="grid '+(p.look==='sira'?'':'gap-1.5')+'" style="--nf:'+nfs(dm,p)+'px;grid-template-columns:'+gtc(dm,p)+';grid-template-rows:'+gtr(dm,p,SR)+'">'+cells+'</div>'
    +'<div class="flex flex-wrap items-center justify-between gap-2 mt-3 mb-1"><div class="text-xs font-bold">Sırası olmayanlar ('+free.length+')</div><div class="flex flex-wrap gap-2"><button data-act="pprint" class="btn bg-emerald-600">🖨️ Çıktı al (A4)</button><button data-act="ppdf" class="btn bg-rose-600">📄 PDF indir</button><button data-act="pword" class="btn bg-blue-600">📝 Word indir</button></div></div>'
    +'<div class="tray grid grid-cols-4 sm:grid-cols-6 gap-1.5 min-h-[50px] border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-lg p-1.5">'+(free.map(scard).join('')||'<span class="text-xs text-slate-400 italic">Herkes yerleşti.</span>')+'</div></div>';
 });
@@ -1280,7 +1290,8 @@ const stap=s=>{
     if(spick&&spick!==s.id&&s.seat){const a=S.students.find(x=>x.id===spick);spick=null;if(a)place(a,s.seat);return;}
     spick=spick===s.id?null:s.id;relist();return;
   }
-  if(S.om==='mob')return;
+  if(S.om==='pin'){if(s.pin)delete s.pin;else s.pin=1;save();relist();return;}
+  if(S.om==='mob'||S.om==='rot')return;
   const r=dayRec(s,G.donem,G.date);
   if(S.om==='att'){const o=['None','Var','Yok','Izinli','Kismen'];r.status=o[(o.indexOf(r.status||'None')+1)%5];if(r.status!=='Kismen')delete r.part;}
   else r.points=(r.points||0)+(S.om==='pp'?1:-1);
@@ -1313,12 +1324,12 @@ $('view').addEventListener('click',e=>{
 /* Çıktıda son kullanılan sıradan sonraki boş satırlar atılır; sayfa dolu görünür */
 function outRows(g,p,dm){const lr=Math.max(0,...g.filter(s=>s.seat).map(s=>+s.seat.split(',')[0]),...Object.keys(p.f||{}).map(k=>+k.split(',')[0]));return dm.rows>lr+1?{cols:dm.cols,rows:lr+1}:dm;}
 function planPrintHtml(g,p,dm,ti,meta){
-  dm=outRows(g,p,dm);
+  dm=outRows(g,p,dm);const sr=shortRows(g,p,dm);
   const at={},used={},cv=mcov(p);g.forEach(s=>{if(s.seat)at[s.seat]=s;});
   const lk=p.look==='sira',land=dm.cols>=dm.rows&&!lk,W=land?281:194,H=land?194:281,gap=lk?0:2;
   const nc=[...Array(dm.cols).keys()].filter(c=>!(p.ac||{})['c'+c]).length,nr=[...Array(dm.rows).keys()].filter(r=>!(p.ar||{})['r'+r]).length;
   const free=g.filter(s=>!s.seat);
-  const cw=(W-gap*(dm.cols-1)-(dm.cols-nc)*5)/nc,ch=(H-34-gap*(dm.rows-1)-(dm.rows-nr)*5)/nr;
+  const cw=(W-gap*(dm.cols-1)-(dm.cols-nc)*5)/nc,ch=(H-34-gap*(dm.rows-1)-(dm.rows-nr)*5)/([...Array(dm.rows).keys()].reduce((a,r)=>a+((p.ar||{})['r'+r]?0:(sr[r]?.4:1)),0)||1);
   const fs=Math.max(6,Math.min(15,Math.floor(cw/2.4),Math.floor(ch/1.25)));
   let cells='';
   for(let r=0;r<dm.rows;r++)for(let c=0;c<dm.cols;c++){
@@ -1341,7 +1352,7 @@ function planPrintHtml(g,p,dm,ti,meta){
    +'.pg{width:'+(W+16)+'mm;height:'+(H+15.5)+'mm;padding:8mm;overflow:hidden;page-break-after:avoid;break-after:avoid}'
    +'.fm{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;'+(lk?'border:.6mm solid #222;padding:2.5mm;':'')+'}'
    +'.hd h2{margin:0;font-size:18pt;line-height:1.2}.hd .mt{font-size:10pt;color:#444;margin:1mm 0 2mm}'
-   +'.gr{flex:1;min-height:0;display:grid;grid-template-columns:'+gtc(dm,p).replace(/(\d+)px/g,(m,n)=>(n==='22'?7:5)+'mm')+';grid-template-rows:'+gtr(dm,p).replace(/minmax\(54px,auto\)/g,'minmax(0,1fr)').replace(/(\d+)px/g,'5mm')+';gap:'+gap+'mm}'
+   +'.gr{flex:1;min-height:0;display:grid;grid-template-columns:'+gtc(dm,p).replace(/(\d+)px/g,(m,n)=>(n==='22'?7:5)+'mm')+';grid-template-rows:'+gtr(dm,p,sr).replace(/minmax\(34px,auto\)/g,'minmax(0,.4fr)').replace(/minmax\(54px,auto\)/g,'minmax(0,1fr)').replace(/(\d+)px/g,'5mm')+';gap:'+gap+'mm}'
    +'.c{border:.35mm solid #444;border-radius:1.5mm;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:.6mm;line-height:1.15;font-size:'+fs+'pt;min-width:0;min-height:0;overflow-wrap:anywhere}'
    +'.c.e{border:.35mm dashed #bbb}.c.m{background:#f1f5f9;border-color:#94a3b8}.c.f{font-weight:700;font-size:'+Math.max(6,fs-1)+'pt}.c.f .i{font-size:'+Math.round(fs*1.6)+'pt;line-height:1.1}'
    +(lk?'.c{border-radius:0}.c.e{border:.35mm solid #444}.hd{text-align:center}':'')
@@ -1351,10 +1362,102 @@ function planPrintHtml(g,p,dm,ti,meta){
    +(fr?'<div class="ft"><div>'+fr+'</div></div>':'')+(tname()?'<div class="rh">Sınıf Rehber Öğretmeni: <b>'+esc(tname())+'</b></div>':'')
    +'</div></div><script>onload=function(){var es=document.querySelectorAll(".c.s");es.forEach(function(e){var i=e.firstChild,b=i.querySelector("b"),f0=parseFloat(getComputedStyle(e).fontSize),f=f0,n=0;function bad(){return i.offsetHeight>e.clientHeight-2||i.scrollWidth>e.clientWidth;}function ln(){var lh=parseFloat(getComputedStyle(b).lineHeight)||f*1.15;return Math.round(b.offsetHeight/lh);}while(n++<60&&f>8&&(bad()||ln()>2)){f-=.5;e.style.fontSize=f+"px";}if(bad()){f=f0;e.style.fontSize=f+"px";n=0;while(n++<60&&f>4&&bad()){f-=.5;e.style.fontSize=f+"px";}}});var m=99;es.forEach(function(e){m=Math.min(m,parseFloat(e.style.fontSize||getComputedStyle(e).fontSize));});es.forEach(function(e){e.style.fontSize=m+"px";});setTimeout(print,400)}<\/script>';
 }
+
+/* ===== Haftalık otomatik yer değişimi + öğrenci sabitleme ===== */
+{const st=document.createElement('style');st.textContent='.sc[data-sr]{min-height:34px!important}.sc[data-sr][data-f]{flex-direction:row!important;gap:.35rem}.sc[data-sr][data-f]>span{font-size:14px!important}';document.head.appendChild(st);}
+const tdy=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
+const wkMon=d=>{const t=new Date(d+'T12:00:00Z'),w=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-w);return t.toISOString().slice(0,10);};
+const wkAdd=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+7*n);return t.toISOString().slice(0,10);};
+const wkDiff=(a,b)=>Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/6048e5);
+const wkFmt=d=>d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4);
+const seatWk=p=>p&&p.rot?' · '+wkFmt(wkMon(tdy()))+' haftası':'';
+const clsOf=p=>sorted(S.students.filter(s=>!s.absent&&T(s.sinif)===p.sinif&&T(s.sube).toLowerCase()===p.sube));
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}let a=h>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* Sıra grupları: aynı satırda yan yana (koridor/eşya ile bölünmeyen) kareler ikişerli "ikili sıra" olur; tek kalan öncekine eklenir */
+function deskGroups(g,p){
+  const dm=pdim(g,p),cv=mcov(p),mg=mgm(p),rows=new Set(g.filter(s=>s.seat).map(s=>+s.seat.split(',')[0])),out=[];
+  for(let r=0;r<dm.rows;r++){
+    if(!rows.has(r)||(p.ar||{})['r'+r])continue;
+    let run=[];
+    const flush=()=>{if(!run.length)return;const ch=[];for(let i=0;i<run.length;i+=2)ch.push(run.slice(i,i+2));if(ch.length>1&&ch[ch.length-1].length===1){const l=ch.pop();ch[ch.length-1]=ch[ch.length-1].concat(l);}ch.forEach(x=>out.push({r:r,c:x[0],n:x.length,keys:x.map(c=>r+','+c)}));run=[];};
+    for(let c=0;c<dm.cols;c++){const k=r+','+c;if((p.ac||{})['c'+c]||(p.f||{})[k]||mg[k]||cv[k])flush();else run.push(c);}
+    flush();
+  }
+  return out;
+}
+/* mode 'cift': ikililer birlikte kalır, her sütunda sıralar bir geriye kayar, en arkadaki en öne geçer. mode 'mix': sabit olmayanlar karışır */
+function seatRot(p,g,mode,seed){
+  const at={};g.forEach(s=>{if(s.seat)at[s.seat]=s;});
+  const grp=deskGroups(g,p),before={};g.forEach(s=>{before[s.id]=s.seat||'';});
+  if(mode==='mix'){
+    const free=[];grp.forEach(x=>x.keys.forEach(k=>{if(at[k]&&!at[k].pin)free.push(k);}));
+    const studs=free.map(k=>at[k]);
+    if(studs.length>1){
+      const R=rng(seed);let best=null,bf=1e9;
+      for(let t=0;t<80;t++){const a=free.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}let f=0;a.forEach((k,i)=>{if(k===free[i])f++;});if(f<bf){bf=f;best=a;if(!f)break;}}
+      studs.forEach((s,i)=>{s.seat=best[i];});
+    }
+  }else{
+    const by={};
+    grp.forEach(x=>{if(x.keys.some(k=>at[k]&&at[k].pin))return;(by[x.c+'|'+x.n]=by[x.c+'|'+x.n]||[]).push(x);});
+    Object.values(by).forEach(L=>{
+      L.sort((a,b)=>a.r-b.r);const n=L.length;if(n<2)return;
+      const cont=L.map(x=>x.keys.map(k=>at[k]||null));
+      L.forEach((x,j)=>{const src=cont[(j-1+n)%n];x.keys.forEach((k,i)=>{if(src[i])src[i].seat=k;});});
+    });
+  }
+  let moved=0;g.forEach(s=>{if((s.seat||'')!==before[s.id])moved++;});
+  return {moved,before};
+}
+function seatAutoPlan(p){
+  if(!p.rot)return false;
+  const cur=wkMon(tdy());
+  if(!p.rotWk){p.rotWk=cur;return true;}
+  if(p.rotWk>=cur)return false;
+  const g=clsOf(p),b={};g.forEach(s=>{b[s.id]=s.seat||'';});
+  const n=Math.min(wkDiff(p.rotWk,cur),30);
+  for(let i=1;i<=n;i++)seatRot(p,g,p.rot,p.sinif+'/'+p.sube+'/'+wkAdd(p.rotWk,i));
+  p.prev=b;p.prevWk=cur;p.rotWk=cur;
+  return true;
+}
+function seatAuto(){
+  if(!S.room||/[?&]mod=veli/.test(location.search))return false;
+  try{if(typeof kioskOn==='function'&&kioskOn())return false;}catch(e){}
+  let ch=false;
+  S.plans.forEach(p=>{try{if(seatAutoPlan(p))ch=true;}catch(e){}});
+  if(ch)save();
+  return ch;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.room&&lastRoom===S.room){try{if(seatAuto())render();}catch(e){}}});
+function rotPanel(g,p){
+  const pins=g.filter(s=>s.pin),m=p.rot||'';
+  const bt=(v,t)=>'<button data-act="rotm" data-v="'+v+'" class="px-3 min-h-[40px] rounded-lg border text-xs font-semibold '+(m===v?'bg-indigo-600 border-indigo-600 text-white':'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600')+'">'+t+'</button>';
+  const info=m==='cift'?'Yan yana oturanlar her hafta <b>birlikte</b> kalır. Her pazartesi bütün sıralar bir sıra geriye kayar; <b>en arkadaki ikili en öne</b> geçer.':m==='mix'?'Her pazartesi sabitlenmeyen öğrenciler <b>karışık</b> yerleştirilir (mümkün olduğunca kimse eski yerinde kalmaz).':'Otomatik değişim kapalı. Bir tür seçin; plan her pazartesi kendiliğinden değişir.';
+  return '<div class="card mb-2 text-sm"><b>🔄 Haftalık otomatik yer değişimi</b>'
+   +'<div class="flex flex-wrap gap-1.5 my-2">'+bt('','⏸ Kapalı')+bt('cift','↕ Çiftler birlikte (arkadan öne)')+bt('mix','🔀 Karışık')+'</div>'
+   +'<p class="text-xs text-slate-600 dark:text-slate-300 mb-2">'+info+'</p>'
+   +(m?'<p class="text-xs text-slate-500 mb-2">Bu hafta: <b>'+wkFmt(wkMon(tdy()))+'</b>'+(p.rotWk&&p.rotWk!==wkMon(tdy())?'':'')+' · Son otomatik değişim/başlangıç: <b>'+(p.rotWk?wkFmt(p.rotWk):'—')+'</b></p>':'')
+   +'<div class="flex flex-wrap gap-2 mb-2"><button data-act="rotnow" class="btn bg-emerald-600">▶ Şimdi bir kez uygula</button>'+(p.prev?'<button data-act="rotundo" class="btn bg-slate-600">↩️ Son değişimi geri al</button>':'')+'</div>'
+   +'<div class="text-xs"><b>📌 Sabit öğrenciler ('+pins.length+'):</b> '+(pins.length?pins.map(nmH).join(', '):'<span class="text-slate-400">yok</span>')+'<div class="text-slate-500 mt-1">Eklemek için <b>📌 Sabitle</b> sekmesinden öğrenciye dokunun. Sabit öğrenci hiç yer değiştirmez; “çiftler birlikte” türünde yanındaki arkadaşı da (aynı sıra) yerinde kalır.</div></div></div>';
+}
+ACT.rotm=a=>{const p=pw(),v=a.dataset.v;if(v){p.rot=v;p.rotWk=wkMon(tdy());}else{delete p.rot;delete p.rotWk;}save();relist();};
+ACT.rotnow=()=>{
+  const p=pw();if(!p.rot)return toast('Önce bir değişim türü seçin',true);
+  const g=pcls();if(g.filter(s=>s.seat).length<2)return toast('Önce öğrencileri yerleştirin',true);
+  const r=seatRot(p,g,p.rot,G.sinif+'/'+G.sube+'/m'+Date.now());
+  p.prev=r.before;p.prevWk=wkMon(tdy());S.pc='';spick=null;save();relist();toast(r.moved+' öğrencinin yeri değişti');
+};
+ACT.rotundo=()=>{
+  const p=planOf();if(!p||!p.prev)return;
+  if(!confirm('Son yer değişimi geri alınsın mı? Öğrenciler önceki yerlerine dönecek.'))return;
+  clsOf(p).forEach(s=>{if(p.prev[s.id]!==undefined)s.seat=p.prev[s.id];});
+  delete p.prev;delete p.prevWk;S.pc='';spick=null;save();relist();toast('Geri alındı');
+};
+
 ACT.pprint=()=>{
   if(G.sinif==='ALL'||G.sube==='ALL')return alert('Önce üstteki çubuktan sınıf ve şube seçin.');
   const g=pcls(),p=pv(),dm=pdim(g,p),ti='Oturma Planı · '+G.sinif+'/'+G.sube.toUpperCase(),free=g.filter(s=>!s.seat);
-  const meta=fdt(today)+' · '+(g.length-free.length)+'/'+g.length+' öğrenci yerleşti';
+  const meta=fdt(today)+' · '+(g.length-free.length)+'/'+g.length+' öğrenci yerleşti'+seatWk(p);
   open(URL.createObjectURL(new Blob([planPrintHtml(g,p,dm,ti,meta)],{type:'text/html'})),'_blank');
 };
 
@@ -1376,7 +1479,7 @@ function cvFit(ctx,text,wMm,hMm,maxPt,minPt,maxLines,bold){
 function cvRR(ctx,x,y,w,h,r){ctx.beginPath();if(r>0&&ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
 const loadPh=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src;});
 async function planCanvas(g,p,dm,ti,meta){
-  dm=outRows(g,p,dm);
+  dm=outRows(g,p,dm);const sr=shortRows(g,p,dm);
   const lk=p.look==='sira',land=dm.cols>=dm.rows&&!lk,pw=land?297:210,ph=land?210:297,K=CK;
   const cv=document.createElement('canvas');cv.width=Math.round(pw*K);cv.height=Math.round(ph*K);
   const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
@@ -1398,9 +1501,9 @@ async function planCanvas(g,p,dm,ti,meta){
   /* izgara ölçüleri */
   const tr=(n,isA,aw)=>{const sz=[];let fix=0,nf=0;for(let i=0;i<n;i++){const a=isA(i);sz.push(a?aw(i):null);if(a)fix+=aw(i);else nf++;}return {sz,fix,nf};};
   const TC=tr(dm.cols,c=>!!(p.ac||{})['c'+c],c=>c===0?7:5),TR=tr(dm.rows,r=>!!(p.ar||{})['r'+r],()=>5);
-  const cw=(gw-TC.fix-gap*(dm.cols-1))/TC.nf,rh=(gh-TR.fix-gap*(dm.rows-1))/TR.nf;
+  const cw=(gw-TC.fix-gap*(dm.cols-1))/TC.nf,RW=[...Array(dm.rows).keys()].map(r=>TR.sz[r]==null?(sr[r]?.4:1):0),ru=(gh-TR.fix-gap*(dm.rows-1))/(RW.reduce((a,b)=>a+b,0)||1);
   const cx=[],cwd=[],ry=[],rhd=[];let a=gx;for(let c=0;c<dm.cols;c++){const w=TC.sz[c]==null?cw:TC.sz[c];cx[c]=a;cwd[c]=w;a+=w+gap;}
-  a=gy;for(let r=0;r<dm.rows;r++){const h=TR.sz[r]==null?rh:TR.sz[r];ry[r]=a;rhd[r]=h;a+=h+gap;}
+  a=gy;for(let r=0;r<dm.rows;r++){const h=TR.sz[r]==null?ru*RW[r]:TR.sz[r];ry[r]=a;rhd[r]=h;a+=h+gap;}
   const FF='Arial,Helvetica,sans-serif',rad=lk?0:1.5;
   let minPx=1e9;
   const wrapAt=(text,wMm,px)=>{ctx.font='bold '+px+'px '+FF;const w=wMm*K,words=String(text).split(/\s+/).filter(Boolean),lines=[];let cur='';words.forEach(x=>{const t=cur?cur+' '+x:x;if(!cur||ctx.measureText(t).width<=w)cur=t;else{lines.push(cur);cur=x;}});if(cur)lines.push(cur);return {px,lines,lh:px*1.15};};
@@ -1497,7 +1600,7 @@ async function planExport(kind){
   try{
     toast('Hazırlanıyor…');
     const g=pcls(),p=pv(),dm=pdim(g,p),ti='Oturma Planı · '+G.sinif+'/'+G.sube.toUpperCase(),free=g.filter(s=>!s.seat);
-    const meta=fdt(today)+' · '+(g.length-free.length)+'/'+g.length+' öğrenci yerleşti';
+    const meta=fdt(today)+' · '+(g.length-free.length)+'/'+g.length+' öğrenci yerleşti'+seatWk(p);
     const R=await planCanvas(g,p,dm,ti,meta),K=CK;
     const pdf=kind==='pdf',base='Oturma_Plani_'+G.sinif+G.sube.toUpperCase();
     let src=R.cv;
